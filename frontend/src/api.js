@@ -3,7 +3,12 @@ async function request(path, options = {}) {
   const res = await fetch(path, options);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`;
+    const message =
+      typeof body.detail === "string"
+        ? body.detail
+        : Array.isArray(body.detail) && body.detail[0]?.msg
+          ? body.detail[0].msg
+          : `Request failed (${res.status})`;
     throw new Error(message);
   }
   return body;
@@ -29,6 +34,23 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ provider, token }),
     }),
+  identify: (markup) =>
+    request("/api/identify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markup }),
+    }),
+  batchGenerate: (options) =>
+    request("/api/batch/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(options),
+    }),
+  batchUpload: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request("/api/batch/upload", { method: "POST", body: form });
+  },
   stats: () => request("/api/stats"),
   attempts: (limit = 25) => request(`/api/attempts?limit=${limit}`),
 };

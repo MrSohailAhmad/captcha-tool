@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { api } from "../api.js";
+import Icon from "./Icon.jsx";
 
 export default function SolvePanel({ onAttempt }) {
   const [sample, setSample] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // "", "sample", "solve", "upload"
 
-  async function run(action) {
-    setBusy(true);
+  async function run(kind, action) {
+    setBusy(kind);
     setError("");
     try {
       await action();
@@ -16,59 +17,91 @@ export default function SolvePanel({ onAttempt }) {
     } catch (err) {
       setError(err.message);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   const newSample = () =>
-    run(async () => {
+    run("sample", async () => {
       const s = await api.newSample();
       setSample(s);
       setResult(null);
     });
 
   const solveSample = () =>
-    run(async () => {
+    run("solve", async () => {
       setResult(await api.solveSample(sample.sample_id));
     });
 
   const uploadFile = (file) =>
-    run(async () => {
+    run("upload", async () => {
       setSample(null);
       setResult(await api.solveFile(file));
     });
 
   return (
-    <section className="card">
-      <h2>1. Solve a challenge</h2>
-      <p className="muted">
-        Generate a synthetic text CAPTCHA, or upload your own image. Unsupported challenges are rejected with a reason.
-      </p>
+    <section className="card" aria-labelledby="solve-title">
+      <header className="card-head">
+        <span className="step">01</span>
+        <div>
+          <h2 id="solve-title">Solve a challenge</h2>
+          <p className="muted">
+            Generate a synthetic text CAPTCHA or upload an image. Unsupported challenges are rejected with a reason.
+          </p>
+        </div>
+      </header>
+
+      <div className="specimen">
+        {sample ? (
+          <img src={api.sampleImageUrl(sample.sample_id)} alt="Synthetic CAPTCHA challenge" />
+        ) : (
+          <div className="specimen-empty">
+            <Icon name="image" size={22} />
+            <span>{busy === "upload" ? "Solving uploaded image…" : "No challenge loaded"}</span>
+          </div>
+        )}
+      </div>
 
       <div className="row">
-        <button onClick={newSample} disabled={busy}>New sample</button>
-        <label className="file-btn">
+        <button
+          className={sample && !result ? "secondary" : ""}
+          onClick={newSample}
+          disabled={!!busy}
+        >
+          <Icon name="refresh" />
+          {busy === "sample" ? "Generating…" : "New sample"}
+        </button>
+        {sample && (
+          <button
+            className={result ? "secondary" : ""}
+            onClick={solveSample}
+            disabled={!!busy}
+            aria-busy={busy === "solve"}
+          >
+            {busy === "solve" ? <span className="spinner" aria-hidden="true" /> : <Icon name="scan" />}
+            {busy === "solve" ? "Solving…" : "Solve"}
+          </button>
+        )}
+        <label className={`file-btn ${busy ? "disabled" : ""}`}>
+          <Icon name="upload" />
           Upload image
           <input
             type="file"
             accept="image/*"
-            disabled={busy}
-            onChange={(e) => e.target.files[0] && uploadFile(e.target.files[0])}
+            disabled={!!busy}
+            onChange={(e) => {
+              const f = e.target.files[0];
+              e.target.value = "";
+              if (f) uploadFile(f);
+            }}
           />
         </label>
       </div>
 
-      {sample && (
-        <div className="challenge">
-          <img src={api.sampleImageUrl(sample.sample_id)} alt="CAPTCHA challenge" />
-          <button onClick={solveSample} disabled={busy}>
-            {busy ? "Solving..." : "Solve"}
-          </button>
-        </div>
-      )}
-
-      {error && <div className="alert error">{error}</div>}
-      {result && <SolveResult result={result} />}
+      <div aria-live="polite">
+        {error && <div className="alert error">{error}</div>}
+        {result && <SolveResult result={result} />}
+      </div>
     </section>
   );
 }
@@ -83,26 +116,38 @@ function SolveResult({ result }) {
     );
   }
 
-  const verdict =
-    result.correct === null ? null : result.correct ? "Correct" : "Incorrect";
+  const tone = result.correct === null ? "" : result.correct ? "ok" : "bad";
+  const verdict = result.correct === null ? null : result.correct ? "Correct" : "Incorrect";
 
   return (
     <div className="result">
-      <div className="result-text">
-        <span className="label">Solved text</span>
-        <code>{result.text || "(none)"}</code>
-        {verdict && (
-          <span className={`badge ${result.correct ? "ok" : "bad"}`}>{verdict}</span>
-        )}
+      <div className={`readout ${tone}`}>
+        <div>
+          <span className="label">Solved text</span>
+          <code className="readout-value">{result.text || "(none)"}</code>
+          {result.expected && !result.correct && (
+            <span className="label">
+              Expected <code>{result.expected}</code>
+            </span>
+          )}
+        </div>
+        {verdict && <span className={`badge ${tone}`}>{verdict}</span>}
       </div>
-      {result.expected && (
-        <div className="muted">Expected: <code>{result.expected}</code></div>
-      )}
       <dl className="facts">
-        <dt>Status</dt><dd>{result.status.replace("_", " ")}</dd>
+        <dt>Status</dt><dd>{result.status.replace(/_/g, " ")}</dd>
         <dt>Challenge type</dt><dd>{result.challenge_type}</dd>
         <dt>Method</dt><dd>{result.method}</dd>
-        <dt>Confidence</dt><dd>{result.confidence == null ? "n/a" : `${(result.confidence * 100).toFixed(1)}%`}</dd>
+        <dt>Confidence</dt>
+        <dd>
+          {result.confidence == null ? "n/a" : (
+            <span className="meter-row">
+              <span className="meter" aria-hidden="true">
+                <span style={{ width: `${result.confidence * 100}%` }} />
+              </span>
+              {(result.confidence * 100).toFixed(1)}%
+            </span>
+          )}
+        </dd>
         <dt>Processing time</dt><dd>{result.duration_ms} ms</dd>
         <dt>Cost per challenge</dt><dd>${result.cost_usd.toFixed(4)}</dd>
       </dl>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import Icon from "./Icon.jsx";
 
 // Loads a provider's script once and resolves with its global widget API.
 const loadedScripts = {};
@@ -103,19 +104,29 @@ export default function VerifyPanel({ onAttempt }) {
   const lastToken = useRef("");
   if (token) lastToken.current = token;
 
-  return (
-    <section className="card">
-      <h2>2. Verify an official token</h2>
-      <p className="muted">
-        Complete the provider's test widget, then send the token to the backend. The backend checks it with the
-        provider's siteverify API using the secret key, which never reaches the browser.
-      </p>
+  const tokenTail = token ? token.slice(-8) : "";
+  const tone = result ? (result.status === "success" ? "ok" : "bad") : "";
 
-      <div className="row">
+  return (
+    <section className="card" aria-labelledby="verify-title">
+      <header className="card-head">
+        <span className="step">02</span>
+        <div>
+          <h2 id="verify-title">Verify an official token</h2>
+          <p className="muted">
+            Complete the provider's test widget, then send the token. The backend checks it with the provider's
+            siteverify API; the secret key never reaches the browser.
+          </p>
+        </div>
+      </header>
+
+      <div className="segmented" role="tablist" aria-label="CAPTCHA provider">
         {providers.map((p) => (
           <button
             key={p.key}
-            className={p.key === active ? "tab active" : "tab"}
+            role="tab"
+            aria-selected={p.key === active}
+            className={p.key === active ? "seg active" : "seg"}
             onClick={() => setActive(p.key)}
             disabled={!p.configured}
             title={p.configured ? "" : "Set the keys in backend/.env"}
@@ -132,32 +143,67 @@ export default function VerifyPanel({ onAttempt }) {
       <div className="widget" ref={widgetRef} />
       {widgetError && <div className="alert error">{widgetError}</div>}
 
+      <p className={`token-line ${token ? "ready" : ""}`}>
+        <span className="dot" aria-hidden="true" />
+        {token ? (
+          <>Token received <code>…{tokenTail}</code></>
+        ) : (
+          "Waiting for the widget to issue a token"
+        )}
+      </p>
+
       <div className="row">
-        <button onClick={() => submit(token)} disabled={busy || !token}>
-          Verify token
-        </button>
-        <button className="secondary" onClick={() => submit(lastToken.current)} disabled={busy || !lastToken.current}>
-          Resend last token (reuse test)
-        </button>
-        <button className="secondary" onClick={() => submit("")} disabled={busy}>
-          Send missing token
-        </button>
-        <button className="secondary" onClick={resetWidget} disabled={busy}>
-          Reset widget
+        <button onClick={() => submit(token)} disabled={busy || !token} aria-busy={busy}>
+          {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="shield" />}
+          {busy ? "Verifying…" : "Verify token"}
         </button>
       </div>
 
-      {error && <div className="alert error">{error}</div>}
-      {result && (
-        <div className={`alert ${result.status === "success" ? "ok" : "bad-box"}`}>
-          <strong>{result.status.replace(/_/g, " ")}</strong>
-          <div>{result.detail}</div>
-          <div className="muted">
-            Provider: {result.provider} · {result.duration_ms} ms
-            {result.hostname ? ` · hostname: ${result.hostname}` : ""}
-          </div>
+      <fieldset className="edge-tests">
+        <legend>Edge-case tests</legend>
+        <div className="row tight">
+          <button
+            className="secondary"
+            onClick={() => submit(lastToken.current)}
+            disabled={busy || !lastToken.current}
+            title="Send the previous token again; the backend should reject it as reused"
+          >
+            <Icon name="repeat" />
+            Reuse last token
+          </button>
+          <button
+            className="secondary"
+            onClick={() => submit("")}
+            disabled={busy}
+            title="Send an empty token; the backend should reject it as missing"
+          >
+            <Icon name="slash" />
+            Send empty token
+          </button>
+          <button className="ghost" onClick={resetWidget} disabled={busy}>
+            <Icon name="rotate" />
+            Reset widget
+          </button>
         </div>
-      )}
+      </fieldset>
+
+      <div aria-live="polite">
+        {error && <div className="alert error">{error}</div>}
+        {result && (
+          <div className={`readout ${tone} result`}>
+            <div>
+              <span className="label">Verification result</span>
+              <span className="readout-status cap">{result.status.replace(/_/g, " ")}</span>
+              <span className="readout-detail">{result.detail}</span>
+              <span className="label">
+                {result.provider} · {result.duration_ms} ms
+                {result.hostname ? ` · ${result.hostname}` : ""}
+              </span>
+            </div>
+            <span className={`badge ${tone}`}>{tone === "ok" ? "Accepted" : "Rejected"}</span>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -4,12 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app import stats
+from app import batch, stats
 from app.config import SAMPLES_DIR, get_settings
 from app.detector import detect
 from app.generator import generate_sample, load_label
+from app.identify import MAX_MARKUP_CHARS, identify_provider
 from app.solvers.crnn_solver import CRNNSolver
 from app.solvers.ocr_solver import OCRSolver
 from app.verify.providers import PROVIDERS
@@ -39,6 +40,17 @@ SAMPLE_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 class VerifyRequest(BaseModel):
     provider: str
     token: str | None = None
+
+
+class IdentifyRequest(BaseModel):
+    markup: str = Field(default="", max_length=MAX_MARKUP_CHARS)
+
+
+class BatchRequest(BaseModel):
+    count: int = Field(default=100, ge=1, le=batch.MAX_BATCH)
+    length: int = Field(default=6, ge=4, le=8)
+    distortion: bool = False
+    seed: int | None = None
 
 
 @app.get("/api/health")
@@ -178,6 +190,44 @@ def verify(body: VerifyRequest) -> dict:
         "duration_ms": outcome.duration_ms,
         "hostname": outcome.hostnames,
     }
+
+
+@app.post("/api/identify")
+def identify(body: IdentifyRequest) -> dict:
+    """Identify the CAPTCHA provider from widget markup the caller already has. Nothing is fetched."""
+    result = identify_provider(body.markup)
+    return {
+        "status": result.status,
+        "provider": result.provider,
+        "label": result.label,
+        "confidence": result.confidence,
+        "site_key": result.site_key,
+        "evidence": result.evidence,
+        "scores": result.scores,
+        "detail": result.detail,
+    }
+
+
+@app.post("/api/batch/generate")
+def batch_generate(body: BatchRequest) -> dict:
+    """Generate a fresh labelled set and report solver accuracy on it."""
+    items = batch.generated_items(body.count, body.length, body.distortion, body.seed)
+    report = batch.evaluate(items, solver)
+    return {"source": "generated", "skipped": [], **report}
+
+
+@app.post("/api/batch/upload")
+def batch_upload(file: UploadFile = File(...)) -> dict:
+    """Evaluate a supplied ZIP of images named after their answers (e.g. K7M2QX.png)."""
+    data = file.file.read(batch.MAX_ZIP_BYTES + 1)
+    if len(data) > batch.MAX_ZIP_BYTES:
+        raise HTTPException(status_code=413, detail="Archive too large")
+    try:
+        items, skipped = batch.zip_items(data)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    report = batch.evaluate(items, solver)
+    return {"source": "upload", "skipped": skipped[:20], **report}
 
 
 @app.get("/api/stats")

@@ -1,148 +1,104 @@
 # CAPTCHA Solving & Verification Tool
 
-A small full-stack tool that:
+A full-stack tool that recognises, solves and verifies CAPTCHAs in an authorised test environment:
 
-1. Solves **synthetic text CAPTCHAs** with a custom CRNN (CNN + BiLSTM + CTC) model, falling back to Tesseract when the model is unsure.
-2. Detects unsupported challenges and reports why they were rejected.
-3. Verifies **official provider tokens** (Google reCAPTCHA, hCaptcha, Cloudflare Turnstile) server-side using their test keys.
-4. Shows attempts, success and failure counts, timing, challenge type, method, and cost in a React dashboard.
+1. **Solves synthetic text CAPTCHAs** with a custom CRNN (CNN + BiLSTM + CTC) model, falling back to Tesseract when the model is unsure.
+2. **Detects unsupported challenges** and reports why they were rejected.
+3. **Identifies the provider** (Google reCAPTCHA, hCaptcha, Cloudflare Turnstile) from widget markup.
+4. **Verifies official provider tokens** server-side with the providers' test keys, handling missing, invalid, expired and reused tokens.
+5. **Measures accuracy in batches** over a generated set or a supplied ZIP of labelled images.
+6. **Reports** attempts, success rate, timing, challenge type, method and cost in a React dashboard.
 
-Scope: only synthetic CAPTCHAs, locally generated samples, and official provider test environments. It does not touch third-party sites, harvest tokens, or automate form submissions.
+**Scope:** only synthetic CAPTCHAs, locally generated samples and official provider test environments. The tool does not contact third-party sites, harvest tokens or automate form submissions. A list of third-party e-commerce contact pages was supplied with the assignment files. It was deliberately not used, because the brief limits testing to synthetic challenges, candidate-owned sites and provider test environments.
 
-## Stack
+| Folder | Contents |
+|---|---|
+| [`backend/`](backend/README.md) | FastAPI service, solver, detector, verification, tests, training and evaluation scripts |
+| [`frontend/`](frontend/README.md) | React + Vite dashboard |
 
-- **Backend:** Python 3.13, FastAPI, PyTorch (CRNN), OpenCV, Tesseract (fallback), httpx, SQLite
-- **Frontend:** React 18 + Vite
+## Quick start
 
-## Setup
-
-### Prerequisites
-
-- Python 3.11+ (tested on 3.13)
-- Node.js 18+ (tested on 22)
-- Tesseract OCR: `brew install tesseract` (macOS) or `apt install tesseract-ocr` (Linux)
-
-### Backend
+Prerequisites: Python 3.11+, Node.js 18+ (22 recommended), Tesseract (`brew install tesseract`).
 
 ```bash
+# Terminal 1: backend
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # provider test keys are already filled in
-```
-
-Train the custom solver (about 12 minutes on Apple Silicon MPS; writes `backend/models/crnn.pt`):
-
-```bash
-python scripts/train_crnn.py --train 30000 --epochs 12
-```
-
-A trained model is included in `backend/models/`, so this step is optional.
-
-Run the API:
-
-```bash
+cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
-
 ```bash
+# Terminal 2: frontend
 cd frontend
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev
 ```
 
-Open http://localhost:5173. The Vite dev server proxies `/api` to port 8000.
-
-## Environment variables
-
-| Variable | Purpose |
-|---|---|
-| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | Google reCAPTCHA keys |
-| `HCAPTCHA_SITE_KEY`, `HCAPTCHA_SECRET_KEY` | hCaptcha keys |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile keys |
-| `OCR_CONFIDENCE_THRESHOLD` | Minimum confidence before a result counts as solved (default 0.60) |
-| `PROVIDER_TIMEOUT_SECONDS` | Timeout for provider siteverify calls (default 5) |
-| `DATABASE_PATH` | SQLite file for attempts and used tokens (default `backend/data/captcha.db`) |
-
-The keys in `.env.example` are the providers' public test keys. Secret keys stay on the server and are never sent to the browser or logged.
-
-## API
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/health` | Liveness check |
-| GET | `/api/config` | Provider list, public site keys, configured flag |
-| POST | `/api/samples` | Generate a synthetic CAPTCHA with a known label |
-| GET | `/api/samples/{id}.png` | Serve a generated sample |
-| POST | `/api/solve` | Solve an uploaded image (`file`) or a sample (`sample_id`) |
-| POST | `/api/verify` | Verify a provider token `{provider, token}` |
-| GET | `/api/stats` | Aggregate totals, rates, timing, cost, breakdowns |
-| GET | `/api/attempts?limit=` | Recent attempt log |
-
-### Solve statuses
-
-- `solved`: text returned with confidence at or above the threshold
-- `low_confidence`: text returned but below the threshold
-- `unsupported`: not a text CAPTCHA (`reason` explains why)
-
-### Verify statuses
-
-| Status | Meaning |
-|---|---|
-| `success` | Provider accepted the token |
-| `token_missing` | No token sent (provider not called) |
-| `invalid` | Provider rejected the token |
-| `expired_or_reused` | Provider reports `timeout-or-duplicate` |
-| `reused` | This backend already accepted this token |
-| `provider_unreachable` | Network error or timeout calling the provider |
-| `not_configured` | Secret key for the provider is missing |
+Open http://localhost:5173. Full setup, environment variables and the API reference are in [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md).
 
 ## Architecture
 
 ```
-React UI  ──/api──▶  FastAPI
-                     ├── detector.py        text vs unsupported (shape and blob heuristics)
-                     ├── solvers/
-                     │   ├── crnn_solver.py   primary: trained CRNN, CTC greedy decode
-                     │   └── ocr_solver.py    fallback: OpenCV preprocessing + Tesseract
-                     ├── verify/
-                     │   ├── providers.py     siteverify endpoints and key names
-                     │   └── token_guard.py   missing / reuse / provider check / error mapping
-                     ├── generator.py       synthetic CAPTCHA rendering with labels
-                     └── stats.py           SQLite: attempts, used-token hashes, aggregates
+┌─────────────────────────── Browser ───────────────────────────┐
+│ React dashboard (Vite)                                         │
+│  Solve │ Verify │ Identify │ Batch │ Results                    │
+│          │ provider test widget (public site key only)         │
+└──────────┼─────────────────────────────────────────────────────┘
+           │ /api (JSON, multipart)
+┌──────────▼──────────────── FastAPI backend ───────────────────┐
+│ main.py ── request validation, size limits                     │
+│   ├─ detector.py ────── text vs unsupported                    │
+│   ├─ solvers/                                                  │
+│   │   ├─ crnn_solver.py ── CRNN + CTC decode (primary)         │
+│   │   └─ ocr_solver.py ─── OpenCV + Tesseract (fallback < 0.60)│
+│   ├─ identify.py ────── provider signals from markup           │
+│   ├─ batch.py ───────── accuracy over generated set / ZIP      │
+│   ├─ generator.py ───── labelled synthetic CAPTCHAs            │
+│   ├─ verify/token_guard.py ── missing → reuse → siteverify ────┼──▶ provider siteverify API
+│   └─ stats.py ───────── SQLite: attempts, used-token hashes    │     (secret key, server only)
+└────────────────────────────────────────────────────────────────┘
 ```
 
-### Design notes
+### Request flows
 
-- **Solver:** a CRNN is trained on synthetic data with CTC loss, so no labelling is needed. Confidence is the geometric mean of the probabilities of the emitted characters, so one doubtful character lowers the score. Tesseract is tried only when the CRNN falls below 0.60, and its result is used only if it is more confident.
-- **Tokens:** the token guard checks for a missing token first, then checks reuse against stored SHA-256 hashes, then calls the provider. Only successful tokens are recorded. Raw tokens and secrets never reach logs or the database.
-- **Cost:** the custom solver and the test-key verification cost $0. The stats panel reports cost so a paid API can be added later with its own per-call price.
+- **Solve:** image (upload or generated sample) → size check → **detector** (aspect ratio, light background, dark-pixel share, glyph shapes after thin strokes are removed) → **CRNN** → if confidence < 0.60, **Tesseract** is tried and kept only if more confident → status, text, confidence, method, time and cost → attempt recorded.
+- **Verify:** the browser renders the provider's widget with the public test site key and receives a token → backend **token guard** rejects a missing token without calling the provider, rejects a token whose SHA-256 hash was already accepted, then calls the provider's siteverify endpoint with the secret key → provider error codes are mapped to `invalid`, `expired_or_reused`, `provider_unreachable` and so on → attempt recorded.
+- **Identify:** widget markup (pasted, or read from the live test widget with tokens stripped) → weighted signals per provider (script and iframe hosts, widget classes, response field names, JS API calls, site-key format) → provider, confidence, site key and evidence. Nothing is fetched from the network.
+- **Batch:** a generated set (count, length, distortion, seed) or a ZIP of images named after their answers → each image goes through the detector and solver → solver accuracy, full-pipeline accuracy, character accuracy, timing, confidence calibration and misses.
 
-## Tests
+### Design decisions
 
-```bash
-cd backend
-source .venv/bin/activate
-pytest -q
-```
+- **Custom model instead of a paid API.** A CRNN trained with CTC loss reads the whole string without segmenting characters, and synthetic data gives unlimited labelled examples. Tesseract alone scored 31% on the same images, so it was demoted to a fallback.
+- **Confidence** is the geometric mean of the probabilities of the emitted characters, so a single doubtful character lowers the score.
+- **Detector before solver.** Images that are not text CAPTCHAs are rejected with a reason instead of returning a meaningless guess.
+- **Token safety.** Secret keys stay in `backend/.env` (git-ignored) and are used only server-side. Only SHA-256 hashes of accepted tokens are stored, for reuse detection. Raw tokens and secrets are never logged or persisted.
+- **Input limits.** Uploads are capped at 2 MB, batch ZIPs at 20 MB and 500 images (uncompressed size is checked to prevent ZIP bombs), and identify markup at 200,000 characters. Sample IDs are validated against a strict pattern.
+- **Storage.** SQLite keeps the setup to a single file with no extra service.
 
-Provider calls are mocked in the tests, so no network access is needed.
+## Cost breakdown
 
-## Evaluating the solver
+No paid third-party service is used, so the marginal cost per challenge is **$0.00**.
 
-```bash
-cd backend
-python scripts/eval_dataset.py --n 500
-```
+| Component | Provider | Cost | Notes |
+|---|---|---|---|
+| Text CAPTCHA solving (primary) | Custom CRNN, local | $0 | ~5 ms per solve on a laptop CPU |
+| Fallback OCR | Tesseract (open source), local | $0 | Runs only when CRNN confidence < 0.60 |
+| Challenge detection, provider identification | Local heuristics | $0 | Under 1 ms per image |
+| Token verification | reCAPTCHA, hCaptcha, Turnstile siteverify with test keys | $0 | Test keys are free and always pass |
+| Storage | SQLite, local | $0 | |
+| Model training | Local GPU (Apple MPS) | $0 | One-off, about 12 minutes |
 
-This reports exact-match accuracy, average solve time, and confidence calibration on freshly generated samples.
+**Running cost.** The only real cost is compute where the backend is hosted. At about 5 ms per solve, one CPU core handles roughly 200 solves per second. So the infrastructure cost per challenge is a tiny fraction of a cent on any small VM.
+
+**Adding a paid API.** Every attempt already records `cost_usd`, and the dashboard totals it. A paid solving service would plug in as another solver with its per-call price, and the Results panel would show its cost per challenge and in total. With production provider keys, check each provider's current pricing tier, because verification volume can become billable above free tiers.
 
 ## Results
 
-Measured with `scripts/eval_dataset.py` on freshly generated samples (seeds not used in training):
+Measured with `backend/scripts/eval_dataset.py` on freshly generated samples whose seeds were not used in training.
+
+**Solver alone:**
 
 | Test set | Samples | Exact-match accuracy | Avg solve time |
 |---|---|---|---|
@@ -150,12 +106,31 @@ Measured with `scripts/eval_dataset.py` on freshly generated samples (seeds not 
 | Stress: extra blur and dark strokes | 1000 | 99.8% | 4.8 ms |
 | Clean synthetic, 7 characters | 500 | 100% | 4.9 ms |
 
-Development history: the first version used Tesseract alone and scored 31% on the same kind of set. Tesseract is now only the fallback.
+**Full pipeline** (the detector must accept the image first, as `/api/solve` requires):
+
+| Test set | Solver alone | Full pipeline | Detector rejected |
+|---|---|---|---|
+| Clean synthetic, 6 characters (seed 7, 1000) | 100.0% | 100.0% | 0 |
+| Stress: blur and strokes (seed 7, 1000) | 99.7% | 99.4% | 3 |
+| Clean synthetic, 7 characters (seed 21, 500) | 99.6% | 99.6% | 0 |
+
+An earlier detector counted separate blobs, so touching characters and distortion strokes made it reject valid samples. Full-pipeline accuracy was then 89.8% clean and 48.1% stress. The current detector's thresholds were tuned on seed 99 and measured above on other seeds. It still rejects noise, photo-like images, image grids and blank images.
+
+**Provider identification** of the live test widgets: reCAPTCHA 100% confidence, hCaptcha 83%, Turnstile 80%. Turnstile is lower because it renders inside a closed shadow root.
 
 These numbers measure fit to this project's generator, not performance on real CAPTCHAs. The stress set uses the same distortion function as training, so it is not fully independent either.
 
+## Tests
+
+```bash
+cd backend && source .venv/bin/activate && pytest -q
+```
+
+34 tests cover the API, detector, solver, provider identification, batch evaluation and token guard. Provider calls are mocked, so no network access is needed.
+
 ## Limitations
 
-- The model is trained only on this project's synthetic generator (6-character alphanumeric text, with noise and rotation). Accuracy on real CAPTCHAs is not measured and is out of scope.
-- The detector is heuristic. It accepts single-line text layouts and rejects photos and grids, but it is not a general challenge classifier.
-- Provider verification uses test keys, so every token passes. The `invalid`, `expired`, and `reused` paths are exercised by the tests with mocked responses.
+- The model is trained only on this project's synthetic generator. Accuracy on real CAPTCHAs is not measured and is out of scope.
+- The detector is heuristic: it accepts single-line, dark-on-light text and rejects photos and grids, but it is not a general challenge classifier. Light-on-dark text is rejected.
+- Provider identification works from markup the caller supplies. It does not fetch pages.
+- Test keys make every token pass, so the `invalid`, `expired` and `reused` provider responses are covered by tests with mocked responses. Reuse detected by the backend itself works live.
