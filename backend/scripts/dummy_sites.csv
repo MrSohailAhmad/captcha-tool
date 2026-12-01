@@ -1,0 +1,4 @@
+Company,Website,City,State,Category,Platform,Captcha,Contact Page
+Demo Store One,http://127.0.0.1:8000,Austin,TX,General merchandise,Local demo,reCAPTCHA,http://127.0.0.1:8000/demo/recaptcha
+Demo Store Two,http://127.0.0.1:8000,Denver,CO,Home and garden,Local demo,hCaptcha,http://127.0.0.1:8000/demo/hcaptcha
+Demo Store Three,http://127.0.0.1:8000,Seattle,WA,Tools and industrial,Local demo,Turnstile,http://127.0.0.1:8000/demo/turnstile

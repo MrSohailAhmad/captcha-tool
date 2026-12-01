@@ -54,6 +54,12 @@ export const api = {
   formRuns: () => request("/api/forms/runs"),
   runForms: () => request("/api/forms/run", { method: "POST" }),
   formScreenshotUrl: (name) => `/api/forms/screenshot/${name}`,
+  sampleCsvUrl: () => "/api/forms/sample-csv",
+  runFormsCsv: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request("/api/forms/run-csv", { method: "POST", body: form });
+  },
   stats: () => request("/api/stats"),
   attempts: (limit = 25) => request(`/api/attempts?limit=${limit}`),
 };

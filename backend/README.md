@@ -67,6 +67,8 @@ The keys in `.env.example` are public test keys. Secret keys stay on the server 
 | GET | `/api/forms/runs` | The most recent form-automation run |
 | POST | `/api/forms/run` | Run the automation now and return results |
 | GET | `/api/forms/screenshot/{name}` | A screenshot from a run |
+| POST | `/api/forms/run-csv` | Run automation from an uploaded site-list CSV |
+| GET | `/api/forms/sample-csv` | Download the sample site-list CSV |
 
 ### Solve statuses
 

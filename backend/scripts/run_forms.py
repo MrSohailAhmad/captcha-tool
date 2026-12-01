@@ -19,6 +19,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -39,11 +40,50 @@ DEFAULT_SITES = [
 ]
 
 
+# Hosts we treat as candidate-owned, where filling and submitting is allowed.
+OWNED_SUFFIXES = (".localhost", ".test")
+OWNED_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+
+
+def is_owned_host(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return host in OWNED_HOSTS or any(host.endswith(s) for s in OWNED_SUFFIXES)
+
+
+def expected_provider(captcha_text: str) -> str:
+    """Map a CSV 'Captcha' value to a provider key (or '' for none/unknown)."""
+    t = (captcha_text or "").lower()
+    if "recaptcha" in t:
+        return "recaptcha"
+    if "hcaptcha" in t:
+        return "hcaptcha"
+    if "turnstile" in t:
+        return "turnstile"
+    return ""
+
+
 def load_sites(path: str | None) -> list[dict]:
+    """Read a sites CSV. Supports the simple columns (url,provider,name,...) and the
+    assessment format (Company,Website,City,State,Category,Platform,Captcha,Contact Page)."""
     if not path:
         return DEFAULT_SITES
+    sites = []
     with open(path, newline="") as fh:
-        return [row for row in csv.DictReader(fh) if row.get("url")]
+        for row in csv.DictReader(fh):
+            url = row.get("url") or row.get("Contact Page") or row.get("Website") or ""
+            url = url.strip()
+            if not url:
+                continue
+            sites.append({
+                "url": url,
+                "provider": row.get("provider", "").strip(),
+                "expected": expected_provider(row.get("Captcha", "") or row.get("provider", "")),
+                "company": (row.get("Company") or row.get("name") or "").strip(),
+                "name": row.get("name", "").strip(),
+                "email": row.get("email", "").strip(),
+                "message": row.get("message", "").strip(),
+            })
+    return sites
 
 
 def fill_form(page: Page, site: dict) -> None:
@@ -66,15 +106,22 @@ def complete_widget(page: Page, provider: str) -> bool:
         needle, selectors = "api2/anchor", ("#recaptcha-anchor", "div[role=checkbox]")
     else:
         needle, selectors = "frame=checkbox", ("#checkbox", "div[role=checkbox]")
-    frame = wait_for_frame(page, needle)
+    frame = wait_for_frame(page, needle, timeout=15.0)
     if frame is None:
         return False
-    for selector in selectors:
-        box = frame.locator(selector)
-        if box.count():
-            box.first.click()
-            break
-    return wait_for_token(page)
+    # The checkbox can need a moment to become clickable; click, wait, and retry once.
+    for attempt in range(2):
+        for selector in selectors:
+            box = frame.locator(selector)
+            if box.count():
+                try:
+                    box.first.click(timeout=5000)
+                except PWTimeout:
+                    continue
+                break
+        if wait_for_token(page, timeout=10.0):
+            return True
+    return False
 
 
 def wait_for_frame(page: Page, needle: str, timeout: float = 10.0) -> Frame | None:
@@ -103,15 +150,25 @@ def wait_for_token(page: Page, timeout: float = 15.0) -> bool:
 def run_site(page: Page, site: dict) -> dict:
     url = site["url"]
     started = time.time()
-    result = {"url": url, "provider": site.get("provider") or "", "detected": "", "captcha_passed": False,
-              "submitted": False, "status": "", "message": "", "ms": 0, "screenshot": ""}
+    owned = is_owned_host(url)
+    result = {"url": url, "company": site.get("company", ""), "expected": site.get("expected", ""),
+              "provider": site.get("provider") or "", "detected": "", "match": None, "owned": owned,
+              "captcha_passed": False, "submitted": False, "status": "", "message": "", "ms": 0, "screenshot": ""}
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=20000)
-        page.wait_for_timeout(1500)  # let the widget script load
+        page.wait_for_timeout(2500)  # let the widget script load and render
 
         detection = identify_provider(page.content())
         result["detected"] = detection.provider or detection.status
         provider = site.get("provider") or detection.provider
+        if result["expected"]:
+            result["match"] = result["expected"] == detection.provider
+
+        # Read-only on sites we do not own: identify the CAPTCHA, never fill or submit.
+        if not owned:
+            result["status"] = "detected_only" if detection.provider else "no_captcha_detected"
+            return result
+
         if not provider:
             result["status"] = "no_captcha_detected"
             return result

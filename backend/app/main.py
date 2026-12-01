@@ -311,6 +311,46 @@ def forms_run(request: Request) -> dict:
     return {"ran_at": time.time(), "runs": json.loads(proc.stdout)}
 
 
+@app.post("/api/forms/run-csv")
+def forms_run_csv(request: Request, file: UploadFile = File(...)) -> dict:
+    """Run automation from an uploaded site-list CSV.
+
+    Fills and submits only on candidate-owned hosts (localhost / .localhost / .test);
+    third-party URLs get read-only CAPTCHA detection, never a submission.
+    """
+    import tempfile
+
+    data = file.file.read(1_000_000)
+    with tempfile.NamedTemporaryFile("wb", suffix=".csv", delete=False) as tmp:
+        tmp.write(data)
+        tmp_path = tmp.name
+    env = dict(os.environ, API_BASE=str(request.base_url).rstrip("/"))
+    try:
+        proc = subprocess.run(
+            [sys.executable, "scripts/run_forms.py", "--sites", tmp_path, "--json"],
+            cwd=BACKEND_DIR, capture_output=True, text=True, timeout=600, env=env,
+        )
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Run timed out")
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "runner failed").strip()[-400:]
+        raise HTTPException(status_code=500, detail=detail)
+    return {"ran_at": time.time(), "runs": json.loads(proc.stdout)}
+
+
+@app.get("/api/forms/sample-csv")
+def forms_sample_csv() -> FileResponse:
+    path = BACKEND_DIR / "scripts" / "dummy_sites.csv"
+    if not path.exists():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="text/csv", filename="dummy_sites.csv")
+
+
 @app.get("/api/forms/screenshot/{name}")
 def forms_screenshot(name: str) -> FileResponse:
     if not SHOT_RE.match(name):

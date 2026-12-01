@@ -39,7 +39,8 @@ npm run build           # output in dist/
 | 03 | Identify the provider | Identifies the provider from pasted markup or from the live test widget (tokens are stripped first) |
 | 04 | Batch accuracy | Runs the solver over a generated set or an uploaded ZIP and reports accuracy, calibration and misses |
 | 05 | Contact-form automation | Runs the Playwright flow over the local test forms and shows pass/fail per form with screenshots |
-| 06 | Results & statistics | Totals, success rate, timing, cost, breakdowns and the recent attempt log |
+| 06 | Site list from CSV | Upload a CSV of contact pages; detects each CAPTCHA, fills and submits owned forms, detect-only for third-party |
+| 07 | Results & statistics | Totals, success rate, timing, cost, breakdowns and the recent attempt log |
 
 ## Layout
 
@@ -55,6 +56,7 @@ src/
     ├── IdentifyPanel.jsx
     ├── BatchPanel.jsx
     ├── FormsPanel.jsx
+    ├── SiteListPanel.jsx
     ├── StatsPanel.jsx
     └── Icon.jsx            inline SVG icons
 ```

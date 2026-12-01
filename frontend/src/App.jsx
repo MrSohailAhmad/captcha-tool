@@ -6,6 +6,7 @@ import StatsPanel from "./components/StatsPanel.jsx";
 import IdentifyPanel from "./components/IdentifyPanel.jsx";
 import BatchPanel from "./components/BatchPanel.jsx";
 import FormsPanel from "./components/FormsPanel.jsx";
+import SiteListPanel from "./components/SiteListPanel.jsx";
 
 export default function App() {
   // Bumped after each attempt so the stats panel refreshes.
@@ -40,6 +41,7 @@ export default function App() {
         <IdentifyPanel />
         <BatchPanel />
         <FormsPanel />
+        <SiteListPanel />
         <StatsPanel version={version} />
       </main>
     </div>
