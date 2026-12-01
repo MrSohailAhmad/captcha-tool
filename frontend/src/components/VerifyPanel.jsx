@@ -110,7 +110,7 @@ export default function VerifyPanel({ onAttempt }) {
   return (
     <section className="card" aria-labelledby="verify-title">
       <header className="card-head">
-        <span className="step">02</span>
+        <span className="step">03</span>
         <div>
           <h2 id="verify-title">Verify an official token</h2>
           <p className="muted">

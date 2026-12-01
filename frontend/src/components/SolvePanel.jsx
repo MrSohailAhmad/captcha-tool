@@ -42,7 +42,7 @@ export default function SolvePanel({ onAttempt }) {
   return (
     <section className="card" aria-labelledby="solve-title">
       <header className="card-head">
-        <span className="step">01</span>
+        <span className="step">02</span>
         <div>
           <h2 id="solve-title">Solve a challenge</h2>
           <p className="muted">

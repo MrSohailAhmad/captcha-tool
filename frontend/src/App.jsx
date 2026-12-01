@@ -36,12 +36,12 @@ export default function App() {
       </header>
 
       <main className="grid">
+        <SiteListPanel />
         <SolvePanel onAttempt={bump} />
         <VerifyPanel onAttempt={bump} />
         <IdentifyPanel />
         <BatchPanel />
         <FormsPanel />
-        <SiteListPanel />
         <StatsPanel version={version} />
       </main>
     </div>

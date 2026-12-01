@@ -60,7 +60,7 @@ export default function IdentifyPanel() {
   return (
     <section className="card" aria-labelledby="identify-title">
       <header className="card-head">
-        <span className="step">03</span>
+        <span className="step">04</span>
         <div>
           <h2 id="identify-title">Identify the provider</h2>
           <p className="muted">

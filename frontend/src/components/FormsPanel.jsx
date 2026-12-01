@@ -30,7 +30,7 @@ export default function FormsPanel() {
   return (
     <section className="card wide" aria-labelledby="forms-title">
       <header className="card-head">
-        <span className="step">05</span>
+        <span className="step">06</span>
         <div>
           <h2 id="forms-title">Contact-form automation</h2>
           <p className="muted">

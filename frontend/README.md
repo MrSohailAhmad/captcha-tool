@@ -34,12 +34,12 @@ npm run build           # output in dist/
 
 | # | Panel | What it does |
 |---|---|---|
-| 01 | Solve a challenge | Generate a synthetic CAPTCHA or upload an image; shows solved text, confidence, method, time and cost, or why the image is unsupported |
-| 02 | Verify an official token | Renders the reCAPTCHA, hCaptcha or Turnstile test widget and sends its token to the backend; edge-case buttons test reused and missing tokens |
-| 03 | Identify the provider | Identifies the provider from pasted markup or from the live test widget (tokens are stripped first) |
-| 04 | Batch accuracy | Runs the solver over a generated set or an uploaded ZIP and reports accuracy, calibration and misses |
-| 05 | Contact-form automation | Runs the Playwright flow over the local test forms and shows pass/fail per form with screenshots |
-| 06 | Site list from CSV | Upload a CSV of contact pages; detects each CAPTCHA, fills and submits owned forms, detect-only for third-party |
+| 01 | Site list from CSV | Upload a CSV of contact pages; detects each CAPTCHA, fills and submits owned forms, detect-only for third-party |
+| 02 | Solve a challenge | Generate a synthetic CAPTCHA or upload an image; shows solved text, confidence, method, time and cost, or why the image is unsupported |
+| 03 | Verify an official token | Renders the reCAPTCHA, hCaptcha or Turnstile test widget and sends its token to the backend; edge-case buttons test reused and missing tokens |
+| 04 | Identify the provider | Identifies the provider from pasted markup or from the live test widget (tokens are stripped first) |
+| 05 | Batch accuracy | Runs the solver over a generated set or an uploaded ZIP and reports accuracy, calibration and misses |
+| 06 | Contact-form automation | Runs the Playwright flow over the local test forms and shows pass/fail per form with screenshots |
 | 07 | Results & statistics | Totals, success rate, timing, cost, breakdowns and the recent attempt log |
 
 ## Layout

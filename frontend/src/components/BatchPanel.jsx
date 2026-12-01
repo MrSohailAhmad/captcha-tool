@@ -39,7 +39,7 @@ export default function BatchPanel() {
   return (
     <section className="card" aria-labelledby="batch-title">
       <header className="card-head">
-        <span className="step">04</span>
+        <span className="step">05</span>
         <div>
           <h2 id="batch-title">Batch accuracy</h2>
           <p className="muted">

@@ -30,7 +30,7 @@ export default function SiteListPanel() {
   return (
     <section className="card wide" aria-labelledby="sitelist-title">
       <header className="card-head">
-        <span className="step">06</span>
+        <span className="step">01</span>
         <div>
           <h2 id="sitelist-title">Site list from CSV</h2>
           <p className="muted">
