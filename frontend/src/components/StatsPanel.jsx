@@ -19,7 +19,7 @@ export default function StatsPanel({ version }) {
   return (
     <section className="card wide" aria-labelledby="stats-title">
       <header className="card-head">
-        <span className="step">05</span>
+        <span className="step">06</span>
         <div>
           <h2 id="stats-title">Results &amp; statistics</h2>
           <p className="muted">Every solve and verification attempt, stored locally. Refreshes after each run.</p>

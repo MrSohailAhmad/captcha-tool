@@ -1,13 +1,18 @@
+import json
+import os
 import re
+import subprocess
+import sys
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from app import batch, demo_forms, stats
-from app.config import SAMPLES_DIR, get_settings
+from app.config import BACKEND_DIR, SAMPLES_DIR, get_settings
 from app.detector import detect
 from app.generator import generate_sample, load_label
 from app.identify import MAX_MARKUP_CHARS, identify_provider
@@ -274,6 +279,46 @@ def contact_submit(body: ContactRequest) -> dict:
         if ok else f"Message rejected: {outcome.detail}"
     )
     return {"ok": ok, "status": outcome.status, "message": message, "provider": outcome.provider}
+
+
+FORM_RUNS_DIR = BACKEND_DIR / "data" / "form_runs"
+SHOT_RE = re.compile(r"^[\w.\-]+\.png$")
+
+
+@app.get("/api/forms/runs")
+def forms_runs() -> dict:
+    """Return the most recent Playwright form-automation run, if any."""
+    latest = FORM_RUNS_DIR / "latest.json"
+    if not latest.exists():
+        return {"ran_at": None, "runs": []}
+    return json.loads(latest.read_text())
+
+
+@app.post("/api/forms/run")
+def forms_run(request: Request) -> dict:
+    """Run the Playwright form automation against this server's /demo pages and return results."""
+    env = dict(os.environ, API_BASE=str(request.base_url).rstrip("/"))
+    try:
+        proc = subprocess.run(
+            [sys.executable, "scripts/run_forms.py", "--json"],
+            cwd=BACKEND_DIR, capture_output=True, text=True, timeout=180, env=env,
+        )
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Form run timed out")
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "runner failed").strip()[-400:]
+        raise HTTPException(status_code=500, detail=detail)
+    return {"ran_at": time.time(), "runs": json.loads(proc.stdout)}
+
+
+@app.get("/api/forms/screenshot/{name}")
+def forms_screenshot(name: str) -> FileResponse:
+    if not SHOT_RE.match(name):
+        raise HTTPException(status_code=404)
+    path = FORM_RUNS_DIR / name
+    if not path.exists():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="image/png")
 
 
 @app.get("/api/stats")

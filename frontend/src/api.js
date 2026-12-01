@@ -51,6 +51,9 @@ export const api = {
     form.append("file", file);
     return request("/api/batch/upload", { method: "POST", body: form });
   },
+  formRuns: () => request("/api/forms/runs"),
+  runForms: () => request("/api/forms/run", { method: "POST" }),
+  formScreenshotUrl: (name) => `/api/forms/screenshot/${name}`,
   stats: () => request("/api/stats"),
   attempts: (limit = 25) => request(`/api/attempts?limit=${limit}`),
 };

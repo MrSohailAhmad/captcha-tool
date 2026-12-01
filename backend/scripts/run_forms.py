@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import Frame, Page, TimeoutError as PWTimeout, sync_playwright  # noqa: E402
 
+from app import stats  # noqa: E402
 from app.identify import identify_provider  # noqa: E402
 
 import os
@@ -135,6 +136,7 @@ def run_site(page: Page, site: dict) -> dict:
         try:
             page.screenshot(path=str(shot), full_page=True)
             result["screenshot"] = str(shot.relative_to(SHOTS.parent.parent))
+            result["shot_name"] = shot.name
         except Exception:
             pass
         result["ms"] = round((time.time() - started) * 1000)
@@ -149,6 +151,9 @@ def main() -> None:
     args = parser.parse_args()
 
     sites = load_sites(args.sites)
+    # Test keys issue a constant token; clear the used-token store so each run submits cleanly.
+    stats.init_db()
+    stats.clear_used_tokens()
     results = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=not args.headed)
@@ -156,6 +161,10 @@ def main() -> None:
         for site in sites:
             results.append(run_site(page, site))
         browser.close()
+
+    # Persist the latest run so the dashboard can show it.
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    (SHOTS / "latest.json").write_text(json.dumps({"ran_at": time.time(), "runs": results}, indent=2))
 
     if args.json:
         print(json.dumps(results, indent=2))

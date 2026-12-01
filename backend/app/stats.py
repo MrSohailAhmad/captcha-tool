@@ -79,6 +79,13 @@ def mark_token_used(token_hash: str, provider: str) -> None:
         )
 
 
+def clear_used_tokens() -> None:
+    """Forget previously verified tokens. Used before a demo form run, because the
+    providers' test keys return a constant token that would otherwise look reused."""
+    with _lock, _connect() as conn:
+        conn.execute("DELETE FROM used_tokens")
+
+
 def recent_attempts(limit: int = 25) -> list[dict]:
     with _lock, _connect() as conn:
         rows = conn.execute("SELECT * FROM attempts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()

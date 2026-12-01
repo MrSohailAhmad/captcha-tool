@@ -733,3 +733,36 @@ h4.sub {
     animation: none !important;
   }
 }
+
+/* Screenshot modal (Form automation panel) */
+.shot-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 0.6);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.shot-inner {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  max-width: 960px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+}
+.shot-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+.shot-bar .mono { font-size: 0.8rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.shot-inner img { display: block; width: 100%; height: auto; }

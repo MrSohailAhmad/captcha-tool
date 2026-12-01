@@ -64,6 +64,9 @@ The keys in `.env.example` are public test keys. Secret keys stay on the server 
 | GET | `/demo` | Index of the local test contact forms |
 | GET | `/demo/{provider}` | A test "Contact Us" page rendering that provider's test widget |
 | POST | `/api/contact/submit` | Receive a demo form, verify its token, return the outcome |
+| GET | `/api/forms/runs` | The most recent form-automation run |
+| POST | `/api/forms/run` | Run the automation now and return results |
+| GET | `/api/forms/screenshot/{name}` | A screenshot from a run |
 
 ### Solve statuses
 
