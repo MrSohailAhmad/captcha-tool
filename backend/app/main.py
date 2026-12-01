@@ -3,10 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
-from app import batch, stats
+from app import batch, demo_forms, stats
 from app.config import SAMPLES_DIR, get_settings
 from app.detector import detect
 from app.generator import generate_sample, load_label
@@ -40,6 +40,14 @@ SAMPLE_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 class VerifyRequest(BaseModel):
     provider: str
     token: str | None = None
+
+
+class ContactRequest(BaseModel):
+    provider: str
+    token: str | None = None
+    name: str = Field(default="", max_length=200)
+    email: str = Field(default="", max_length=200)
+    message: str = Field(default="", max_length=5000)
 
 
 class IdentifyRequest(BaseModel):
@@ -228,6 +236,44 @@ def batch_upload(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=422, detail=str(exc))
     report = batch.evaluate(items, solver)
     return {"source": "upload", "skipped": skipped[:20], **report}
+
+
+@app.get("/demo", response_class=HTMLResponse)
+def demo_index() -> str:
+    links = "".join(
+        f'<a href="/demo/{k}">{PROVIDERS[k].label}</a>' for k in demo_forms.WIDGETS
+    )
+    return demo_forms.INDEX.format(links=links)
+
+
+@app.get("/demo/{provider_key}", response_class=HTMLResponse)
+def demo_page(provider_key: str) -> str:
+    if provider_key not in demo_forms.WIDGETS:
+        raise HTTPException(status_code=404, detail="Unknown provider")
+    settings = get_settings()
+    site_key = getattr(settings, PROVIDERS[provider_key].site_key_env.lower(), "")
+    if not site_key:
+        raise HTTPException(status_code=503, detail=f"{provider_key} test key is not configured")
+    return demo_forms.render_page(provider_key, site_key)
+
+
+@app.post("/api/contact/submit")
+def contact_submit(body: ContactRequest) -> dict:
+    """Receive a demo contact form, verify its CAPTCHA token, and report the outcome."""
+    outcome = verify_token(body.provider, body.token)
+    ok = outcome.status == "success"
+    stats.record_attempt(
+        kind="contact",
+        outcome="success" if ok else "failure",
+        detail=outcome.status,
+        provider=outcome.provider,
+        duration_ms=outcome.duration_ms,
+    )
+    message = (
+        f"Thanks {body.name or 'there'}, your message was received."
+        if ok else f"Message rejected: {outcome.detail}"
+    )
+    return {"ok": ok, "status": outcome.status, "message": message, "provider": outcome.provider}
 
 
 @app.get("/api/stats")

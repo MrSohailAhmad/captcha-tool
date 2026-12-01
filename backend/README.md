@@ -61,6 +61,9 @@ The keys in `.env.example` are public test keys. Secret keys stay on the server 
 | POST | `/api/batch/upload` | Accuracy report on a ZIP of images named after their answers (`file`) |
 | GET | `/api/stats` | Totals, success rate, timing, cost and breakdowns |
 | GET | `/api/attempts?limit=` | Recent attempt log |
+| GET | `/demo` | Index of the local test contact forms |
+| GET | `/demo/{provider}` | A test "Contact Us" page rendering that provider's test widget |
+| POST | `/api/contact/submit` | Receive a demo form, verify its token, return the outcome |
 
 ### Solve statuses
 
@@ -89,6 +92,27 @@ The keys in `.env.example` are public test keys. Secret keys stay on the server 
 | `identified` | One provider clearly scored highest; `confidence`, `site_key` and `evidence` are returned |
 | `ambiguous` | Two providers scored equally |
 | `not_found` | No provider signals in the markup |
+
+## Form automation (Playwright)
+
+End-to-end automation of the contact-form flow, for **candidate-owned test pages only**
+(the `/demo` forms, using provider test keys). The runner opens a page, identifies the
+CAPTCHA, fills the form, completes the provider's test widget, submits, and saves a
+screenshot. It completes the providers' own test widgets; it does not defeat anti-bot
+protection on third-party sites.
+
+```bash
+# with the API running on :8000
+.venv/bin/python scripts/run_forms.py              # the three local /demo forms
+.venv/bin/python scripts/run_forms.py --headed     # watch the browser
+.venv/bin/python scripts/run_forms.py --sites scripts/demo_sites.example.csv
+```
+
+Screenshots are written to `data/form_runs/`. First-time setup installs the browser:
+
+```bash
+.venv/bin/python -m playwright install chromium
+```
 
 ## Layout
 

@@ -1,0 +1,4 @@
+url,provider,name,email,message
+http://127.0.0.1:8000/demo/recaptcha,recaptcha,Test User,test@example.com,Automated test submission.
+http://127.0.0.1:8000/demo/hcaptcha,hcaptcha,Test User,test@example.com,Automated test submission.
+http://127.0.0.1:8000/demo/turnstile,turnstile,Test User,test@example.com,Automated test submission.

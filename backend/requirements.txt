@@ -9,3 +9,4 @@ opencv-python-headless
 pytesseract
 torch
 pytest
+playwright==1.65.2

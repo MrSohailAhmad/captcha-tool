@@ -7,7 +7,8 @@ A full-stack tool that recognises, solves and verifies CAPTCHAs in an authorised
 3. **Identifies the provider** (Google reCAPTCHA, hCaptcha, Cloudflare Turnstile) from widget markup.
 4. **Verifies official provider tokens** server-side with the providers' test keys, handling missing, invalid, expired and reused tokens.
 5. **Measures accuracy in batches** over a generated set or a supplied ZIP of labelled images.
-6. **Reports** attempts, success rate, timing, challenge type, method and cost in a React dashboard.
+6. **Automates the contact-form flow** end to end on local test pages: open the page, identify the CAPTCHA, fill the form, complete the widget, submit (Playwright).
+7. **Reports** attempts, success rate, timing, challenge type, method and cost in a React dashboard.
 
 **Scope:** only synthetic CAPTCHAs, locally generated samples and official provider test environments. The tool does not contact third-party sites, harvest tokens or automate form submissions. A list of third-party e-commerce contact pages was supplied with the assignment files. It was deliberately not used, because the brief limits testing to synthetic challenges, candidate-owned sites and provider test environments.
 
@@ -66,6 +67,7 @@ Open http://localhost:5173. Full setup, environment variables and the API refere
 - **Solve:** image (upload or generated sample) → size check → **detector** (aspect ratio, light background, dark-pixel share, glyph shapes after thin strokes are removed) → **CRNN** → if confidence < 0.60, **Tesseract** is tried and kept only if more confident → status, text, confidence, method, time and cost → attempt recorded.
 - **Verify:** the browser renders the provider's widget with the public test site key and receives a token → backend **token guard** rejects a missing token without calling the provider, rejects a token whose SHA-256 hash was already accepted, then calls the provider's siteverify endpoint with the secret key → provider error codes are mapped to `invalid`, `expired_or_reused`, `provider_unreachable` and so on → attempt recorded.
 - **Identify:** widget markup (pasted, or read from the live test widget with tokens stripped) → weighted signals per provider (script and iframe hosts, widget classes, response field names, JS API calls, site-key format) → provider, confidence, site key and evidence. Nothing is fetched from the network.
+- **Form automation:** `scripts/run_forms.py` (Playwright) opens each local `/demo` contact page, identifies the CAPTCHA, fills the fields, completes the provider's **test** widget, submits to `/api/contact/submit`, and saves a screenshot. It runs only against candidate-owned test pages with test keys, never third-party sites.
 - **Batch:** a generated set (count, length, distortion, seed) or a ZIP of images named after their answers → each image goes through the detector and solver → solver accuracy, full-pipeline accuracy, character accuracy, timing, confidence calibration and misses.
 
 ### Design decisions
